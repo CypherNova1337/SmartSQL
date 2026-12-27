@@ -61,12 +61,16 @@ class BooleanOracle:
         self.point = point
         self.prefix = finding.prefix
         self.suffix = finding.suffix
+        self.template = finding.template
         # Reference bodies for a known-true and known-false condition.
         self._true_ref = self._send("1=1")
         self._false_ref = self._send("1=2")
 
     def _send(self, cond: str) -> str:
-        payload = f"{self.prefix} AND ({cond}){self.suffix}"
+        if self.template:
+            payload = self.template.replace("{cond}", cond)
+        else:
+            payload = f"{self.prefix} AND ({cond}){self.suffix}"
         return self.ctrl.send(self.target, self.point, payload).response.text
 
     def ask(self, cond: str) -> bool:

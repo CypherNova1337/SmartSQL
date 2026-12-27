@@ -83,3 +83,44 @@ def test_union_still_finds_a_real_injection_and_its_output_column():
         assert "output shown in column 1" in findings[0].notes
     finally:
         server.shutdown()
+
+
+class _OrderBy(BaseHTTPRequestHandler):
+    """sort goes straight into ORDER BY; errors show as a bare 500."""
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        v = parse_qs(urlparse(self.path).query).get("sort", [""])[0]
+        ok = v in ("price", "name")
+        if v.startswith("price,(SELECT (CASE WHEN ("):
+            cond = v.split("WHEN (")[1].split(")")[0]
+            ok = cond.replace(" ", "") in ("1=1",)
+        body, code = (PAGE, 200) if ok else ("<html><body>Something went wrong.</body></html>", 500)
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def test_order_by_injection_is_found():
+    server, base = _serve(_OrderBy)
+    try:
+        with Engine(EngineConfig(timeout=5.0)) as eng:
+            report = Scanner(eng, ScanConfig(techniques=[Technique.BOOLEAN], detect_waf=False)).scan(Target(f"{base}/list?sort=price*"))
+        assert len(report.findings) == 1
+        assert report.findings[0].template
+    finally:
+        server.shutdown()
+
+
+def test_order_by_check_ignores_a_bound_parameter():
+    server, base = _serve(_Bound)
+    try:
+        with Engine(EngineConfig(timeout=5.0)) as eng:
+            report = Scanner(eng, ScanConfig(techniques=[Technique.BOOLEAN], detect_waf=False)).scan(Target(f"{base}/list?sort=price*"))
+        assert report.findings == []
+    finally:
+        server.shutdown()
