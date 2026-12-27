@@ -95,6 +95,7 @@ class Detector:
             ("", ""),          # numeric context, no quote
             ("')", "-- -"),
             ("'", "#"),        # MySQL hash comment
+            ("%'", " AND '%'='"),  # inside LIKE '%...%': close and reopen the pattern
         ]
         for prefix, suffix in contexts:
             true_p = f"{prefix} AND 1=1{suffix}"

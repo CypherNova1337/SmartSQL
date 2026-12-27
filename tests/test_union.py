@@ -124,3 +124,50 @@ def test_order_by_check_ignores_a_bound_parameter():
         assert report.findings == []
     finally:
         server.shutdown()
+
+
+class _Like(BaseHTTPRequestHandler):
+    """q goes into name LIKE '%q%'; errors show as a bare 500."""
+
+    ROWS = ["Ridge Tent", "Ridge Lamp", "Harbor Tent"]
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        import re
+
+        v = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+        sql = f"'%{v}%'"
+        body, code = "<html><body>Something went wrong.</body></html>", 500
+        m = re.fullmatch(r"'%([A-Za-z ]*)%'(?: AND (1=[12]) AND '%'='%')?", sql)
+        if m:
+            rows = [r for r in self.ROWS if m.group(1).lower() in r.lower()]
+            if m.group(2) == "1=2":
+                rows = []
+            body, code = "<html><body>" + "".join(f"<p>{r}</p>" for r in rows) + "</body></html>", 200
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def test_like_context_is_found():
+    server, base = _serve(_Like)
+    try:
+        with Engine(EngineConfig(timeout=5.0)) as eng:
+            report = Scanner(eng, ScanConfig(techniques=[Technique.BOOLEAN], detect_waf=False)).scan(Target(f"{base}/search?q=Ridge*"))
+        assert len(report.findings) == 1
+        assert report.findings[0].prefix == "%'"
+    finally:
+        server.shutdown()
+
+
+def test_like_wildcards_are_sent_encoded_and_tamper_escapes_are_not():
+    t = Target("http://example.test/search?q=Ridge*&page=1")
+    point = t.injection_points()[0]
+    url = t.build(point, "%' AND 1=1 AND '%'='").url
+    assert "Ridge%25'" in url and "'%25'" in url
+    assert parse_qs(urlparse(url).query)["q"] == ["Ridge%' AND 1=1 AND '%'='"]
+    assert "%41ND" in t.build(point, "' %41ND 1=1").url
