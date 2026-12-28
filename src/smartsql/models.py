@@ -84,6 +84,9 @@ class Finding:
     # a query becomes  <base><prefix> <expr> <suffix>  e.g. 1' AND (...)-- -
     prefix: str = "'"
     suffix: str = "-- -"
+    # For contexts where "AND cond" doesn't fit, such as ORDER BY: the whole
+    # payload with {cond} where the condition goes. Empty means prefix/suffix.
+    template: str = ""
     # Extra technique-specific state (e.g. UNION column count / reflected slot).
     columns: int = 0
 

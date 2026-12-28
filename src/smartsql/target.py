@@ -11,6 +11,8 @@ present, every GET/POST parameter is treated as a candidate point.
 
 from __future__ import annotations
 
+import re
+
 import copy
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -121,13 +123,23 @@ class Target:
         parsed = urlparse(self.url)
         params = parse_qsl(parsed.query, keep_blank_values=True)
         new_params = [(k, value if k == name else v) for k, v in params]
-        new_query = urlencode(new_params, safe="%*()',/")
+        new_query = _lone_percents(urlencode(new_params, safe="%*()',/"))
         return urlunparse(parsed._replace(query=new_query))
 
     def _replace_body(self, name: str, value: str) -> str:
         params = parse_qsl(self.data or "", keep_blank_values=True)
         new_params = [(k, value if k == name else v) for k, v in params]
-        return urlencode(new_params, safe="%*()',/")
+        return _lone_percents(urlencode(new_params, safe="%*()',/"))
+
+
+# "%" stays unencoded so tamper output such as charencode's %XX goes out as
+# is, but a "%" that isn't an escape (LIKE wildcards: "abc%' AND ...") has
+# to be sent as %25 or the server can't decode the parameter at all.
+_LONE_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
+
+
+def _lone_percents(query: str) -> str:
+    return _LONE_PERCENT.sub("%25", query)
 
 
 @dataclass
