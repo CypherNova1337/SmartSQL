@@ -1,2 +1,0 @@
-[console_scripts]
-smartsql = smartsql.cli:main
