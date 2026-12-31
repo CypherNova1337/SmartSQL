@@ -7,30 +7,29 @@ An SQL injection tool that watches how the target blocks it, and changes approac
 
 ## Overview
 
-You find a parameter that looks injectable, point a scanner at it, and the WAF
-blocks every payload. So you pick a tamper script, run it again, get blocked
-again, pick another, and keep going until something lands or you give up.
+You know the routine. Parameter looks injectable, you point a scanner at it,
+the WAF blocks everything. So you pick a tamper script, run it again, get
+blocked again, try another one, and repeat until something lands or you give
+up. That back and forth is the slow part.
 
-That loop is manual, and it's the slow part of the job.
+SmartSQL does that part for you. It sends a payload, looks at what the target
+did with it, and changes course. Blocked means more obfuscation. Throttled
+means slow down. Still blocked means change up the request and try a
+different shape. You don't have to guess the right tamper up front.
 
-SmartSQL closes it. It sends a payload, watches what the target does with it,
-and adapts: blocked, so escalate the obfuscation; throttled, so slow down;
-still blocked, so change the request's identity and try a different shape. It
-keeps adjusting until something gets through, instead of you choosing a tamper
-up front and hoping.
-
-Once an injection is confirmed it does the usual extraction, databases, tables,
-columns, rows: through whichever technique worked.
+Once it confirms an injection it does the normal extraction (databases,
+tables, columns, rows) through whatever technique worked.
 
 ## Why
 
-- Adapts while it runs rather than needing the right tamper chosen in
-  advance.
-- **Backs off when throttled** instead of hammering into a block.
-- **Four techniques** (boolean, error, time and union) tried as the target
-  allows.
-- Rotates request identity when a target starts recognising it.
-- **Extracts data** once a hit is confirmed, so it isnt only a detector.
+- It adjusts while it runs, no picking tampers ahead of time.
+- Backs off when it gets throttled instead of walking into a block.
+- Boolean, error, time and union based, used as the target allows. That
+  includes ORDER BY and LIKE spots that a lot of payload lists miss.
+- Swaps request identity if the target starts recognising it.
+- Doesn't just detect, it pulls the data too once it has a hit.
+- Won't call a page injectable on UNION unless it can prove the input
+  actually reaches the query.
 
 ## Install
 
